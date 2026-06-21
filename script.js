@@ -106,6 +106,7 @@ class Particle {
         this.alpha = this.baseAlpha;
         this.isText = false;
         this.inFormation = false;
+        this.isAmbient = false;
         this.locked = false;
         this.rotSpeed = 0.001 + Math.random() * 0.002; // Unique per-particle for organic feel
     }
@@ -122,8 +123,14 @@ class Particle {
                 // Text stars: gentle shimmer in place
                 this.x += (Math.random() - 0.5) * 0.25;
                 this.y += (Math.random() - 0.5) * 0.25;
+            } else if (this.isAmbient) {
+                // Unlimited ambient drift: fills the screen organically
+                this.x += this.vx * 0.4;
+                this.y += this.vy * 0.4;
+                if (this.x < 0) this.x = width; if (this.x > width) this.x = 0;
+                if (this.y < 0) this.y = height; if (this.y > height) this.y = 0;
             } else if (this.inFormation) {
-                // Formation stars: slow rotation around center keeps screen alive
+                // Formation stars (like peak heart): slow rotation around center
                 let dx = this.x - width/2, dy = this.y - height/2;
                 let cos = Math.cos(this.rotSpeed * 0.5), sin = Math.sin(this.rotSpeed * 0.5);
                 this.x = width/2 + dx * cos - dy * sin;
@@ -340,14 +347,18 @@ function formText(item) {
 
     // === SPECIAL: "I still like you." = PEAK MOMENT ===
     const isPeak = (text === "I still like you.");
-    const bgType = isPeak ? 'heart' : bgFormations[sceneIndex % bgFormations.length];
-    const bgNoise = isPeak ? 5 : 45;
-    const bgAlpha = isPeak ? 0.45 : 0.3;
     const unusedCount = PARTICLE_COUNT - coords.length;
-    // Peak: full-screen heart (scaleMult 0.7, no minR restriction)
-    const bgPositions = unusedCount > 0
-        ? getFormationPositions(bgType, unusedCount, isPeak ? 0 : 120, bgNoise, isPeak ? 0.7 : 0.38)
-        : [];
+    let bgPositions = [];
+    
+    if (isPeak) {
+        // Peak: full-screen heart
+        bgPositions = getFormationPositions('heart', unusedCount, 0, 5, 0.7);
+    } else {
+        // Unlimited ambient stars across the ENTIRE screen
+        for (let i = 0; i < unusedCount; i++) {
+            bgPositions.push({ x: Math.random() * width, y: Math.random() * height });
+        }
+    }
 
     let unusedIdx = 0;
     for (let i = 0; i < particles.length; i++) {
@@ -369,13 +380,15 @@ function formText(item) {
                 ease: "power2.inOut"
             });
         } else {
-            // === BACKGROUND FORMATION STAR ===
-            p.isText = false; p.inFormation = true;
+            // === BACKGROUND AMBIENT / FORMATION STAR ===
+            p.isText = false; 
+            p.inFormation = isPeak;
+            p.isAmbient = !isPeak;
             const target = bgPositions[unusedIdx++];
 
             tweenParticle(p, {
                 x: target.x, y: target.y,
-                alpha: p.baseAlpha * bgAlpha,
+                alpha: p.baseAlpha * (isPeak ? 0.45 : 0.35),
                 duration: 2.5 + Math.random() * 1.0,
                 delay: Math.random() * 0.5,
                 ease: "sine.inOut"
